@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Per-workspace organization and projects**: New `ADOExt: Select Organization and Projects for This Workspace` command saves the organization and project selection in workspace settings, overriding user settings for that workspace. `ADOExt: Clear Workspace Organization and Projects` removes it. While a workspace has its own selection, `Select Organization`, `Select Project` and `Detect Repository Context from Workspace` update the workspace selection instead of user settings.
+
 ## 1.8.0 — 2026-06-04
 
 ### Changed

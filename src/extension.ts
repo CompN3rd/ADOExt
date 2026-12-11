@@ -307,6 +307,38 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         }
     });
 
+    // Select organization and projects for the open workspace only
+    registry.add('adoext.selectWorkspaceOrganization', async () => {
+        if (!config.hasWorkspace) {
+            showWarningMessage('Open a folder or workspace to save an organization and project selection for it.');
+            return;
+        }
+        if (!(await ensureSignedIn())) {
+            const signedIn = await auth.signIn();
+            if (!signedIn) { return; }
+            rebuildClient();
+        }
+        const ok = await selectOrganization(client, config, auth, 'workspace');
+        if (ok) {
+            showInformationMessage('Saved the organization and project selection for this workspace.');
+            refreshAllViews();
+        }
+    });
+
+    // Drop the workspace's own selection so user settings apply again
+    registry.add('adoext.clearWorkspaceOrganization', async () => {
+        if (!config.hasWorkspaceSelection) {
+            showInformationMessage('This workspace has no organization or project selection of its own.');
+            return;
+        }
+        await config.clearWorkspaceSelection();
+        if (auth.isSignedIn && config.organization) {
+            client.connect(config.organization);
+        }
+        showInformationMessage('Cleared this workspace\'s selection. Your user settings apply again.');
+        refreshAllViews();
+    });
+
     // Detect and suggest org/project from the active workspace's git remotes
     registry.add('adoext.detectRepoContext', async () => {
         const ok = await detectAndSuggestRepoContext(config);
