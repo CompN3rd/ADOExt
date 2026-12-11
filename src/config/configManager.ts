@@ -4,6 +4,17 @@ import type { PipelineRunsFilter } from '../api/adoClient';
 export const ALL_PROJECTS = '*';
 
 export type ProjectSelectionsByOrganization = Record<string, string[]>;
+
+/**
+ * Where an organization/project selection is written:
+ * - `global`: user settings, shared by every workspace.
+ * - `workspace`: the open workspace's settings (`.vscode/settings.json`, or the
+ *   `.code-workspace` file in a multi-root workspace), overriding user settings.
+ */
+export type SelectionTarget = 'global' | 'workspace';
+
+/** Settings keys that together make up the organization/project selection. */
+const SELECTION_KEYS = ['organizations', 'organization', 'projectsByOrganization', 'project'] as const;
 export type WorkItemQueryFilter = 'assigned' | 'created' | 'mentioned' | 'all';
 export type PullRequestQueryFilter = 'mine' | 'created' | 'assigned' | 'all';
 export type PlanningAssignedFilter = 'all' | 'mine';
@@ -75,10 +86,47 @@ export class ConfigManager {
         return this.organization.trim() ? [this.organization.trim()] : [];
     }
 
-    async setSelectedOrganizations(values: string[]): Promise<void> {
+    async setSelectedOrganizations(
+        values: string[],
+        target: SelectionTarget = this.defaultSelectionTarget
+    ): Promise<void> {
         const organizations = this.normalizeList(values);
-        await this.config.update('organizations', organizations, vscode.ConfigurationTarget.Global);
-        await this.config.update('organization', organizations[0] ?? '', vscode.ConfigurationTarget.Global);
+        const configTarget = toConfigurationTarget(target);
+        await this.config.update('organizations', organizations, configTarget);
+        await this.config.update('organization', organizations[0] ?? '', configTarget);
+    }
+
+    /** True when a folder or workspace is open, so workspace settings can be written. */
+    get hasWorkspace(): boolean {
+        return (vscode.workspace.workspaceFolders?.length ?? 0) > 0;
+    }
+
+    /** True when the open workspace overrides any part of the organization/project selection. */
+    get hasWorkspaceSelection(): boolean {
+        return SELECTION_KEYS.some(key => this.config.inspect(key)?.workspaceValue !== undefined);
+    }
+
+    /**
+     * Target used when a selection is changed without an explicit target: the
+     * workspace if it already has its own selection (otherwise the change would
+     * be hidden by it), and user settings in every other case.
+     */
+    get defaultSelectionTarget(): SelectionTarget {
+        return this.hasWorkspaceSelection ? 'workspace' : 'global';
+    }
+
+    /** Project selections stored at the given target only, without values inherited from other levels. */
+    getStoredProjectSelections(target: SelectionTarget): ProjectSelectionsByOrganization {
+        const inspected = this.config.inspect<ProjectSelectionsByOrganization>('projectsByOrganization');
+        const stored = target === 'workspace' ? inspected?.workspaceValue : inspected?.globalValue;
+        return { ...(stored ?? {}) };
+    }
+
+    /** Remove the workspace's own selection so user settings apply again. */
+    async clearWorkspaceSelection(): Promise<void> {
+        for (const key of SELECTION_KEYS) {
+            await this.config.update(key, undefined, vscode.ConfigurationTarget.Workspace);
+        }
     }
 
     get project(): string {
@@ -107,7 +155,10 @@ export class ConfigManager {
         return [];
     }
 
-    async setProjectSelections(selections: ProjectSelectionsByOrganization): Promise<void> {
+    async setProjectSelections(
+        selections: ProjectSelectionsByOrganization,
+        target: SelectionTarget = this.defaultSelectionTarget
+    ): Promise<void> {
         const normalized: ProjectSelectionsByOrganization = {};
         let firstProject = '';
 
@@ -125,8 +176,9 @@ export class ConfigManager {
             }
         }
 
-        await this.config.update('projectsByOrganization', normalized, vscode.ConfigurationTarget.Global);
-        await this.config.update('project', firstProject, vscode.ConfigurationTarget.Global);
+        const configTarget = toConfigurationTarget(target);
+        await this.config.update('projectsByOrganization', normalized, configTarget);
+        await this.config.update('project', firstProject, configTarget);
     }
 
     get savedWorkItemQueries(): SavedWorkItemQuery[] {
@@ -504,6 +556,12 @@ export class ConfigManager {
     ): TQuery {
         return queries.find(query => query.filter === filter) ?? this.resolveActiveQuery('', queries);
     }
+}
+
+function toConfigurationTarget(target: SelectionTarget): vscode.ConfigurationTarget {
+    return target === 'workspace'
+        ? vscode.ConfigurationTarget.Workspace
+        : vscode.ConfigurationTarget.Global;
 }
 
 function mergeQueries<TFilter extends string, TQuery extends SavedQueryDefinition<TFilter>>(

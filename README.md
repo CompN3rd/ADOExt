@@ -164,6 +164,12 @@ code --install-extension ./adoext-<version>.vsix
    - Run `ADOExt: Select Project`
    - Choose project(s) to work with
 
+### Per-workspace organization and projects
+   - Run `ADOExt: Select Organization and Projects for This Workspace` to pick organizations and projects for the open workspace only
+   - The choice is saved in the workspace's `.vscode/settings.json` (or the `.code-workspace` file in a multi-root workspace) and overrides your user settings, so it can be committed and shared with the team
+   - While a workspace has its own selection, `Select Organization` and `Select Project` update that workspace selection
+   - Run `ADOExt: Clear Workspace Organization and Projects` to go back to your user settings
+
 ### 4. **Explore the Sidebar**
    - **Work Items** — Browse assigned, created, and all work items
    - **Pull Requests** — View PRs organized by bucket (Waiting for Review, Created by Me, All Open)
@@ -203,6 +209,8 @@ Use `ADOExt: Copy MCP Server Configuration` to generate a ready-to-paste `.vscod
 | `ADOExt: Sign In` | — | Authenticate with Microsoft |
 | `ADOExt: Select Organization` | — | Choose organization(s) |
 | `ADOExt: Select Project` | — | Choose project(s) |
+| `ADOExt: Select Organization and Projects for This Workspace` | — | Save organization(s) and project(s) in workspace settings |
+| `ADOExt: Clear Workspace Organization and Projects` | — | Remove the workspace selection and use user settings |
 | `ADOExt: Create Work Item` | — | Create a new work item interactively |
 | `ADOExt: Create Work Item from Selection` | — | Create work item from highlighted text |
 | `ADOExt: Create Work Item from TODO` | — | Scan active file for TODO comments |

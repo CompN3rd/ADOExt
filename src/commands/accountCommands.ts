@@ -1,6 +1,11 @@
 import * as vscode from 'vscode';
 import type { AdoClient } from '../api/adoClient';
-import { ALL_PROJECTS, type ConfigManager, type ProjectSelectionsByOrganization } from '../config/configManager';
+import {
+    ALL_PROJECTS,
+    type ConfigManager,
+    type ProjectSelectionsByOrganization,
+    type SelectionTarget
+} from '../config/configManager';
 import type { AuthProvider } from '../auth/authProvider';
 import { showWarningMessage } from '../utils/notifications';
 import { detectAdoRepoContexts } from '../utils/repoContext';
@@ -19,11 +24,15 @@ interface ProjectPickItem extends vscode.QuickPickItem {
  * Prompt the user to select an ADO organization from the list of organizations
  * the signed-in account belongs to.  If the list cannot be fetched (e.g. API
  * limitations in some tenants), the user is offered a free-text input instead.
+ *
+ * The selection is saved to `target`: user settings, or the open workspace's
+ * settings. Without a target it goes where the current selection lives.
  */
 export async function selectOrganization(
     client: AdoClient,
     config: ConfigManager,
-    auth: AuthProvider
+    auth: AuthProvider,
+    target: SelectionTarget = config.defaultSelectionTarget
 ): Promise<boolean> {
     if (!auth.isSignedIn) {
         const signedIn = await auth.signIn();
@@ -65,7 +74,7 @@ export async function selectOrganization(
             {
                 canPickMany: true,
                 placeHolder: 'Select Azure DevOps organizations to aggregate',
-                title: 'Azure DevOps Organizations'
+                title: `Azure DevOps Organizations${targetSuffix(target)}`
             }
         );
 
@@ -87,11 +96,11 @@ export async function selectOrganization(
 
     if (!selectedOrganizations || selectedOrganizations.length === 0) { return false; }
 
-    await config.setSelectedOrganizations(selectedOrganizations);
+    await config.setSelectedOrganizations(selectedOrganizations, target);
     client.connect(selectedOrganizations[0]);
 
     // Immediately prompt for project selection
-    return selectProject(client, config, selectedOrganizations);
+    return selectProject(client, config, selectedOrganizations, target);
 }
 
 /**
@@ -100,16 +109,17 @@ export async function selectOrganization(
 export async function selectProject(
     client: AdoClient,
     config: ConfigManager,
-    organizations: string[] = config.selectedOrganizations
+    organizations: string[] = config.selectedOrganizations,
+    target: SelectionTarget = config.defaultSelectionTarget
 ): Promise<boolean> {
     if (organizations.length === 0) {
         showWarningMessage('Select at least one organization first.');
         return false;
     }
 
-    const selections: ProjectSelectionsByOrganization = {
-        ...config.projectsByOrganization
-    };
+    // Start from what is stored at the target itself, so a workspace selection
+    // does not copy in project entries inherited from user settings.
+    const selections: ProjectSelectionsByOrganization = config.getStoredProjectSelections(target);
 
     for (const organization of organizations) {
         let selectedProjects: string[] | undefined;
@@ -146,7 +156,7 @@ export async function selectProject(
                 {
                     canPickMany: true,
                     placeHolder: `Select projects to aggregate from ${organization}`,
-                    title: `Azure DevOps Projects: ${organization}`
+                    title: `Azure DevOps Projects: ${organization}${targetSuffix(target)}`
                 }
             );
 
@@ -174,8 +184,12 @@ export async function selectProject(
         selections[organization] = selectedProjects;
     }
 
-    await config.setProjectSelections(selections);
+    await config.setProjectSelections(selections, target);
     return true;
+}
+
+function targetSuffix(target: SelectionTarget): string {
+    return target === 'workspace' ? ' (This Workspace)' : '';
 }
 
 /**

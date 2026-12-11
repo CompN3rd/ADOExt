@@ -113,6 +113,17 @@
         "icon": "$(folder)"
       },
       {
+        "command": "adoext.selectWorkspaceOrganization",
+        "title": "Select Organization and Projects for This Workspace",
+        "category": "ADOExt",
+        "icon": "$(organization)"
+      },
+      {
+        "command": "adoext.clearWorkspaceOrganization",
+        "title": "Clear Workspace Organization and Projects",
+        "category": "ADOExt"
+      },
+      {
         "command": "adoext.refreshWorkItems",
         "title": "Refresh Work Items",
         "category": "ADOExt",
@@ -792,6 +803,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "adoext.selectWorkspaceOrganization",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "adoext.clearWorkspaceOrganization",
+          "when": "workspaceFolderCount > 0"
+        },
         {
           "command": "adoext.prComment.create",
           "when": "false"
